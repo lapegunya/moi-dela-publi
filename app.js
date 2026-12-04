@@ -1,4 +1,5 @@
 import { createWorkbook } from './workbook.js';
+import { collectTags, completedSince, includeTag, tagKey, validTags } from './tags.js';
 
 const icons = {
   spiral: '<path d="M12 12a2 2 0 0 0 0-4 4 4 0 0 0-4 4 5.5 5.5 0 0 0 5.5 5.5A6.5 6.5 0 0 0 20 11a8 8 0 0 0-8-8 9 9 0 0 0 0 18"/>',
@@ -32,12 +33,17 @@ const moves = {
 };
 const limit = 5;
 const storageKey = 'tochka.tasks.v1';
+const tagStorageKey = 'tochka.tags.v1';
 const datesKey = 'tochka.show-task-dates';
 const byId = id => document.getElementById(id);
 const editor = byId('editor');
 const confirmation = byId('confirmation');
 const toast = byId('toast');
 const datesOption = byId('show-task-dates');
+const tagFilters = { open: byId('open-tag-filter'), done: byId('done-tag-filter') };
+const periodFilter = byId('done-period-filter');
+const editorTagSelect = byId('edit-tag-select');
+const newTagName = byId('new-tag-name');
 const dateLabels = {
   createdAt: 'Создана',
   activatedAt: 'В актуальных с',
@@ -48,6 +54,8 @@ const dateFormat = new Intl.DateTimeFormat('ru-RU', {
 });
 let storageFailed = false;
 let tasks = readTasks() ?? [];
+let tagCatalog = readTagCatalog();
+let editorTags = [];
 let view = viewFromHash();
 let menu;
 let editContext;
@@ -75,6 +83,112 @@ function readTasks() {
     storageFailed = true;
     return null;
   }
+}
+
+function readTagCatalog() {
+  try {
+    return validTags(JSON.parse(localStorage.getItem(tagStorageKey)));
+  } catch {
+    return [];
+  }
+}
+
+function saveTagCatalog(library) {
+  tagCatalog = Array.from(library.values());
+  try {
+    localStorage.setItem(tagStorageKey, JSON.stringify(tagCatalog));
+  } catch {
+    // Tag data also lives on each tagged task.
+  }
+}
+
+function registerTags(library, tags) {
+  const registered = new Map();
+  for (const tag of tags) {
+    const canonical = includeTag(library, tag.name, tag.hue);
+    registered.set(tagKey(canonical.name), canonical);
+  }
+  return Array.from(registered.values());
+}
+
+function saveEditorTags(current, draft) {
+  const library = collectTags([...readTagCatalog(), ...tagCatalog], current);
+  const selected = registerTags(library, draft);
+  if (library.size) saveTagCatalog(library);
+  return selected;
+}
+
+function renderTagChoices(select, tags, placeholder) {
+  const selected = select.value;
+  const empty = document.createElement('option');
+  empty.value = '';
+  empty.textContent = placeholder;
+  const options = Array.from(tags, ([key, tag]) => {
+    const option = document.createElement('option');
+    option.value = key;
+    option.textContent = tag.name;
+    return option;
+  }).sort((first, second) => first.textContent.localeCompare(second.textContent, 'ru'));
+  select.replaceChildren(empty, ...options);
+  select.value = tags.has(selected) ? selected : '';
+}
+
+function renderEditorTags(focusKey) {
+  const available = collectTags(tagCatalog, tasks);
+  const chips = document.createDocumentFragment();
+  const colorTag = editorTags.at(-1);
+  let focusTarget;
+  for (const tag of editorTags) {
+    const key = tagKey(tag.name);
+    const selected = tag === colorTag;
+    available.delete(key);
+    const chip = document.createElement('span');
+    chip.className = 'tag-chip';
+    chip.style.setProperty('--tag-hue', tag.hue);
+    chip.toggleAttribute('data-chosen-color', selected);
+
+    const color = document.createElement('button');
+    color.type = 'button';
+    color.className = 'tag-color-choice';
+    color.setAttribute('aria-label', `Цвет строки: ${tag.name}`);
+    color.setAttribute('aria-pressed', String(selected));
+    color.textContent = tag.name;
+    color.addEventListener('click', () => selectEditorTag(tag, true));
+    if (focusKey === key) focusTarget = color;
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'tag-remove';
+    remove.setAttribute('aria-label', `Убрать тег ${tag.name}`);
+    remove.innerHTML = icon('x');
+    remove.addEventListener('click', () => {
+      editorTags = editorTags.filter(item => tagKey(item.name) !== key);
+      renderEditorTags();
+      editorTagSelect.focus();
+    });
+    chip.append(color, remove);
+    chips.append(chip);
+  }
+  byId('selected-tags').replaceChildren(chips);
+  byId('tag-color-hint').hidden = editorTags.length < 2;
+  renderTagChoices(editorTagSelect, available, 'Выбрать тег');
+  focusTarget?.focus();
+}
+
+function selectEditorTag(tag, restoreFocus = false) {
+  if (!tag) return;
+  const key = tagKey(tag.name);
+  editorTags = [...editorTags.filter(item => tagKey(item.name) !== key), tag];
+  renderEditorTags(restoreFocus ? key : undefined);
+}
+
+function selectNewTag() {
+  const name = newTagName.value.trim().replace(/\s+/g, ' ').normalize('NFC');
+  if (!name) return;
+  const library = collectTags(tagCatalog, tasks);
+  registerTags(library, editorTags);
+  newTagName.value = '';
+  selectEditorTag(includeTag(library, name));
 }
 
 function saveTasks(next) {
@@ -131,8 +245,10 @@ restoreDateVisibility();
 
 window.addEventListener('storage', event => {
   if (event.key === datesKey || event.key === null) restoreDateVisibility();
-  if (event.key !== storageKey && event.key !== null) return;
-  tasks = readTasks() ?? [];
+  if (event.key === storageKey || event.key === null) tasks = readTasks() ?? [];
+  if (event.key === tagStorageKey || event.key === null) tagCatalog = readTagCatalog();
+  if (event.key !== storageKey && event.key !== tagStorageKey && event.key !== null) return;
+  if (editor.open && !editContext.targetStatus) renderEditorTags();
   render();
 });
 
@@ -174,6 +290,37 @@ document.querySelectorAll('[data-view]').forEach(control => {
   });
 });
 
+for (const control of [...Object.values(tagFilters), periodFilter]) {
+  control.addEventListener('change', render);
+}
+editorTagSelect.addEventListener('change', () => {
+  const library = collectTags(tagCatalog, tasks);
+  selectEditorTag(library.get(editorTagSelect.value));
+});
+byId('add-tag').addEventListener('click', () => {
+  selectNewTag();
+  newTagName.focus();
+});
+newTagName.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  selectNewTag();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && view === 'done' && periodFilter.value) render();
+});
+
+function filterTasks(items, selectedTag, days) {
+  const now = new Date();
+  const since = completedSince(days, now);
+  return items.filter(task => {
+    if (selectedTag && !validTags(task.tags).some(tag => tagKey(tag.name) === selectedTag)) return false;
+    if (since === null) return true;
+    const completed = Date.parse(task.completedAt);
+    return completed >= since && completed <= now.getTime();
+  });
+}
+
 function render() {
   const focusedControl = document.activeElement;
   const focusedRowId = focusedControl?.closest('[data-task-id]')?.dataset.taskId;
@@ -190,6 +337,12 @@ function render() {
   for (const task of tasks) groups[task.status].push(task);
   groups.done.sort((first, second) => (second.completedAt ?? '').localeCompare(first.completedAt ?? ''));
 
+  const library = collectTags(tagCatalog, tasks);
+  for (const [status, select] of Object.entries(tagFilters)) {
+    renderTagChoices(select, library, 'Все теги');
+    groups[status] = filterTasks(groups[status], select.value, status === 'done' ? Number(periodFilter.value) : 0);
+  }
+
   for (const status of states) {
     const items = groups[status];
     const visible = view === status;
@@ -199,10 +352,15 @@ function render() {
       continue;
     }
     const rows = document.createDocumentFragment();
-    for (const task of items) rows.append(renderTask(task));
+    for (const task of items) rows.append(renderTask(task, tagFilters[status]?.value));
     byId(`list-${status}`).replaceChildren(rows);
     const empty = byId(`empty-${status}`);
     if (empty) empty.hidden = items.length > 0;
+    if (status === 'open' || status === 'done') {
+      const filtered = tagFilters[status].value || (status === 'done' && periodFilter.value);
+      empty.querySelector('p').textContent = filtered ? 'По выбранным фильтрам задач нет'
+        : status === 'open' ? 'В открытом списке пока нет задач' : 'Выполненных задач пока нет';
+    }
     if (limitedStates.includes(status)) renderCapacity(status, items.length);
   }
 
@@ -250,10 +408,16 @@ function renderTaskDate(task, key) {
   return line;
 }
 
-function renderTask(task) {
+function renderTask(task, filterTag) {
   const row = document.createElement('li');
   row.className = 'task-row';
   row.dataset.taskId = task.id;
+  const tags = validTags(task.tags);
+  const colorTag = tags.find(tag => tagKey(tag.name) === filterTag) ?? tags.at(-1);
+  if (colorTag) {
+    row.dataset.tagged = '';
+    row.style.setProperty('--tag-hue', colorTag.hue);
+  }
 
   const content = document.createElement('div');
   content.className = 'task-content';
@@ -444,6 +608,10 @@ function showEditor(task, targetStatus) {
   title.readOnly = Boolean(targetStatus);
   note.value = task?.note ?? '';
   byId('editor-note').hidden = adding;
+  byId('editor-tags').hidden = Boolean(targetStatus);
+  editorTags = validTags(task?.tags);
+  newTagName.value = '';
+  if (!targetStatus) renderEditorTags();
   const history = byId('task-history');
   const dates = task && !targetStatus
     ? Object.keys(dateLabels).map(key => renderTaskDate(task, key)).filter(Boolean)
@@ -467,6 +635,8 @@ byId('editor-form').addEventListener('submit', async event => {
     return;
   }
   const { task, targetStatus } = editContext;
+  if (!targetStatus) selectNewTag();
+  const draftTags = [...editorTags];
   const submit = byId('save-edit');
   submit.disabled = true;
   setEditorError('');
@@ -482,7 +652,7 @@ byId('editor-form').addEventListener('submit', async event => {
         completedAt: '',
       };
       saved = await updateTasks(current => ({
-        next: [newTask, ...current],
+        next: [{ ...newTask, tags: saveEditorTags(current, draftTags) }, ...current],
         message: 'Задача добавлена в открытый список',
       }));
     } else {
@@ -491,8 +661,9 @@ byId('editor-form').addEventListener('submit', async event => {
         ? await moveTask(task.id, targetStatus, changes)
         : await updateTasks(current => {
           if (!current.some(item => item.id === task.id)) return { message: 'Задача уже удалена' };
+          const tags = saveEditorTags(current, draftTags);
           return {
-            next: current.map(item => item.id === task.id ? { ...item, ...changes } : item),
+            next: current.map(item => item.id === task.id ? { ...item, ...changes, tags } : item),
             message: 'Изменения сохранены',
           };
         });
@@ -545,7 +716,7 @@ function readTaskBackup(source) {
     throw new Error('Invalid task backup');
   }
 
-  return backup.tasks.map(task => {
+  const tasks = backup.tasks.map(task => {
     if (!task || typeof task.id !== 'string' || !task.id
       || typeof task.title !== 'string' || !task.title.trim() || !states.includes(task.status)
       || (task.note != null && typeof task.note !== 'string')) {
@@ -561,11 +732,15 @@ function readTaskBackup(source) {
       }
       dates[key] = timestamp ?? '';
     }
-    return { id: task.id, title: task.title, note: task.note ?? '', status: task.status, ...dates };
+    return { id: task.id, title: task.title, note: task.note ?? '', status: task.status, tags: validTags(task.tags), ...dates };
   });
+  return { tasks, tags: validTags(backup.tags) };
 }
 
 function addTaskBackup(current, backup) {
+  const library = collectTags([...readTagCatalog(), ...tagCatalog], current);
+  const previousSize = library.size;
+  registerTags(library, backup.tags);
   const ids = new Set(current.map(task => task.id));
   const counts = { active: 0, waiting: 0 };
   for (const task of current) {
@@ -574,9 +749,11 @@ function addTaskBackup(current, backup) {
 
   const additions = [];
   let overflow = 0;
-  for (const task of backup) {
-    if (ids.has(task.id)) continue;
-    ids.add(task.id);
+  for (const record of backup.tasks) {
+    const tags = registerTags(library, record.tags);
+    if (ids.has(record.id)) continue;
+    ids.add(record.id);
+    const task = { ...record, tags };
     if (limitedStates.includes(task.status)) {
       if (counts[task.status] >= limit) {
         additions.push({ ...task, status: 'open' });
@@ -588,8 +765,11 @@ function addTaskBackup(current, backup) {
     additions.push(task);
   }
 
+  const addedTags = library.size > previousSize;
+  if (addedTags) saveTagCatalog(library);
   if (!additions.length) {
-    return { message: backup.length ? 'Эти задачи уже есть в списках' : 'В копии нет задач' };
+    if (addedTags) return { message: 'Теги загружены' };
+    return { message: backup.tasks.length ? 'Эти задачи уже есть в списках' : 'В копии нет задач' };
   }
 
   return {
@@ -620,7 +800,12 @@ byId('open-transfer').addEventListener('click', () => {
 byId('close-transfer').addEventListener('click', () => transfer.close());
 
 byId('download-backup').addEventListener('click', () => {
-  const backup = { format: 'moi-dela-tasks', version: 1, tasks: tasks.filter(task => !task.example) };
+  const backup = {
+    format: 'moi-dela-tasks',
+    version: 1,
+    tasks: tasks.filter(task => !task.example),
+    tags: Array.from(collectTags(tagCatalog, tasks).values()),
+  };
   downloadFile(JSON.stringify(backup), 'application/json', `moi-dela-${fileDate()}.json`);
   backupStatus.textContent = 'Копия подготовлена. Загрузите её в приложении на новом адресе.';
 });

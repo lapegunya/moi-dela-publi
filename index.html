@@ -88,6 +88,11 @@
               <p>Без ограничений</p>
             </div>
           </header>
+          <div class="task-filters">
+            <select id="open-tag-filter" class="tag-select" aria-label="Фильтр открытых задач по тегу">
+              <option value="">Все теги</option>
+            </select>
+          </div>
           <ul class="task-list" id="list-open"></ul>
           <div id="empty-open" class="empty-state" hidden>
             <span data-icon="list"></span><p>В открытом списке пока нет задач</p>
@@ -115,6 +120,17 @@
               <p id="count-done"></p>
             </div>
           </header>
+          <div class="task-filters">
+            <select id="done-tag-filter" class="tag-select" aria-label="Фильтр выполненных задач по тегу">
+              <option value="">Все теги</option>
+            </select>
+            <select id="done-period-filter" class="tag-select" aria-label="Период завершения">
+              <option value="">За всё время</option>
+              <option value="1">Сегодня</option>
+              <option value="7">Последние 7 дней</option>
+              <option value="30">Последние 30 дней</option>
+            </select>
+          </div>
           <ul class="task-list" id="list-done"></ul>
           <div id="empty-done" class="empty-state" hidden>
             <span data-icon="circle-check"></span><p>Выполненных задач пока нет</p>
@@ -142,6 +158,20 @@
         <label for="edit-note" id="note-label">Заметка</label>
         <textarea id="edit-note" name="note" rows="3"></textarea>
       </div>
+      <fieldset id="editor-tags" class="editor-tags">
+        <legend>Теги</legend>
+        <div class="tag-editor-controls">
+          <select id="edit-tag-select" class="tag-select" aria-label="Выбрать существующий тег">
+            <option value="">Выбрать тег</option>
+          </select>
+          <div class="new-tag-control">
+            <input id="new-tag-name" type="text" maxlength="40" autocomplete="off" placeholder="Новый тег" aria-label="Название нового тега">
+            <button id="add-tag" class="button button-secondary" type="button" title="Добавить тег" aria-label="Добавить тег"><span data-icon="plus"></span></button>
+          </div>
+        </div>
+        <div id="selected-tags" class="selected-tags"></div>
+        <small id="tag-color-hint" class="tag-color-hint" hidden>Нажмите на тег, чтобы выбрать цвет строки.</small>
+      </fieldset>
       <div class="task-history" id="task-history" hidden></div>
       <p class="form-error" id="editor-error" role="alert" hidden></p>
       <footer class="dialog-footer">
@@ -157,7 +187,7 @@
         <h2 id="transfer-title">Перенос задач</h2>
         <button class="icon-button" id="close-transfer" type="button" aria-label="Закрыть"><span data-icon="x"></span></button>
       </header>
-      <p id="transfer-description">Скачайте копию на старом адресе и загрузите её на новом. Файл хранит задачи, заметки и даты.</p>
+      <p id="transfer-description">Скачайте копию на старом адресе и загрузите её на новом. Файл хранит задачи, заметки, даты и теги.</p>
       <div class="transfer-actions">
         <button class="button button-secondary" id="download-backup" type="button"><span data-icon="download"></span>Скачать копию</button>
         <button class="button button-primary" id="select-backup" type="button">Загрузить копию</button>

@@ -1,5 +1,5 @@
-const cacheName = 'tochka-app-v9';
-const shell = ['./', './index.html', './styles.css', './app.js', './workbook.js', './manifest.webmanifest',
+const cacheName = 'tochka-app-v10';
+const shell = ['./', './index.html', './styles.css', './app.js', './tags.js', './workbook.js', './manifest.webmanifest',
   './icon-192.png', './app-icon-192.png', './app-icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
