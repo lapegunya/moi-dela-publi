@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f8fc">
+  <meta name="description" content="Личный список дел с пятью актуальными задачами, ожиданием и экспортом в Excel.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Мои дела">
+  <title>Мои дела</title>
+  <link rel="icon" href="./app-icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a href="#main" class="skip-link">К списку дел</a>
+  <aside class="sidebar">
+    <a class="brand" href="#active" data-view="active" aria-label="Мои дела, актуальные задачи">
+      <img src="./icon-192.png" alt="" width="42" height="42">
+      <span>Мои дела</span>
+    </a>
+    <nav class="navigation" aria-label="Разделы">
+      <button class="nav-item" data-view="active" aria-current="page"><span data-icon="spiral"></span><span>Актуальные</span></button>
+      <button class="nav-item" data-view="open" aria-label="Открытый список"><span data-icon="list"></span><span class="nav-label-desktop">Открытый список</span><span class="nav-label-mobile">Список</span></button>
+      <button class="nav-item" data-view="waiting"><span data-icon="clock"></span><span>В ожидании</span></button>
+      <button class="nav-item" data-view="done"><span data-icon="circle-check"></span><span>Выполнено</span></button>
+    </nav>
+    <div class="local-tag"><span data-icon="device"></span><span>На этом устройстве</span></div>
+  </aside>
+
+  <main id="main" class="workspace" tabindex="-1">
+    <div class="page">
+      <header class="topbar">
+        <div class="heading">
+          <h1 id="page-title">Мои дела</h1>
+        </div>
+        <div class="top-actions">
+          <button id="export" class="button button-secondary" type="button" title="Скачать все дела в Excel" aria-label="Экспорт в Excel">
+            <span data-icon="download"></span><span>Экспорт в Excel</span>
+          </button>
+          <button type="button" class="button button-primary" id="new-task"><span data-icon="plus"></span> Добавить задачу</button>
+        </div>
+      </header>
+
+      <div class="boards" id="boards">
+        <section class="board board-active" id="board-active" aria-labelledby="active-title">
+          <header class="board-header active-header">
+            <div class="board-icon"><span data-icon="spiral"></span></div>
+            <div class="board-heading">
+              <div class="board-title"><h2 id="active-title">Актуальные</h2></div>
+              <p>Задачи, которые сейчас в работе</p>
+            </div>
+            <div class="capacity" id="capacity-active"></div>
+            <div class="hero-art" aria-hidden="true">
+                <div class="art-halo"></div>
+                <div class="art-orbit"></div>
+                <div class="art-orbit art-orbit-secondary"></div>
+                <div class="art-sparkle art-sparkle-large"></div>
+                <div class="art-sparkle art-sparkle-small"></div>
+                <div class="art-dot art-dot-first"></div>
+                <div class="art-dot art-dot-second"></div>
+                <div class="art-paper-shadow"></div>
+                <div class="art-paper">
+                  <div class="art-clip"></div>
+                  <div class="art-line"><i></i><b></b></div>
+                  <div class="art-line"><i></i><b></b></div>
+                  <div class="art-line art-line-empty"><i></i><b></b></div>
+                </div>
+                <div class="art-check"><span data-icon="check"></span></div>
+              </div>
+          </header>
+          <ul class="task-list" id="list-active"></ul>
+          <div id="empty-active" class="empty-state" hidden>
+            <span data-icon="spiral"></span>
+            <p>В работе пока ничего нет</p>
+            <button type="button" class="text-button" data-view="open">Перейти в открытый список</button>
+          </div>
+          <div class="slots" id="slots-active"></div>
+        </section>
+
+        <section class="board board-open" id="board-open" aria-labelledby="open-title" hidden>
+          <header class="board-header">
+            <div class="board-icon"><span data-icon="list"></span></div>
+            <div class="board-heading">
+              <div class="board-title"><h2 id="open-title">Открытый список</h2><span class="count" id="count-open">0</span></div>
+              <p>Без ограничений</p>
+            </div>
+          </header>
+          <ul class="task-list" id="list-open"></ul>
+          <div id="empty-open" class="empty-state" hidden>
+            <span data-icon="list"></span><p>В открытом списке пока нет задач</p>
+          </div>
+        </section>
+
+        <section class="board board-waiting" id="board-waiting" aria-labelledby="waiting-title" hidden>
+          <header class="board-header">
+            <div class="board-icon"><span data-icon="clock"></span></div>
+            <div class="board-heading">
+              <div class="board-title"><h2 id="waiting-title">В ожидании</h2></div>
+              <p>Жду ответа или действия</p>
+            </div>
+            <div class="capacity" id="capacity-waiting"></div>
+          </header>
+          <ul class="task-list" id="list-waiting"></ul>
+          <div class="slots" id="slots-waiting"></div>
+        </section>
+
+        <section class="board board-done" id="board-done" aria-labelledby="done-title" hidden>
+          <header class="board-header">
+            <div class="board-icon"><span data-icon="circle-check"></span></div>
+            <div class="board-heading">
+              <div class="board-title"><h2 id="done-title">Выполненные</h2></div>
+              <p id="count-done"></p>
+            </div>
+          </header>
+          <ul class="task-list" id="list-done"></ul>
+          <div id="empty-done" class="empty-state" hidden>
+            <span data-icon="circle-check"></span><p>Выполненных задач пока нет</p>
+          </div>
+        </section>
+      </div>
+
+      <footer class="page-footer">
+        <span class="mobile-local"><span data-icon="device"></span> На этом устройстве</span>
+        <label class="dates-option"><input id="show-task-dates" type="checkbox" checked> Даты в списке</label>
+      </footer>
+    </div>
+  </main>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="editor-form" class="dialog-content">
+      <header class="dialog-header">
+        <h2 id="editor-title"></h2>
+        <button class="icon-button" type="button" data-close="editor" aria-label="Закрыть"><span data-icon="x"></span></button>
+      </header>
+      <label for="edit-title">Задача</label>
+      <input id="edit-title" name="title" required autocomplete="off">
+      <div class="editor-note" id="editor-note">
+        <label for="edit-note" id="note-label">Заметка</label>
+        <textarea id="edit-note" name="note" rows="3"></textarea>
+      </div>
+      <div class="task-history" id="task-history" hidden></div>
+      <p class="form-error" id="editor-error" role="alert" hidden></p>
+      <footer class="dialog-footer">
+        <button class="button button-secondary" type="button" data-close="editor">Отмена</button>
+        <button class="button button-primary" id="save-edit" type="submit">Сохранить</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="confirmation" aria-labelledby="confirmation-title" aria-describedby="confirmation-text">
+    <form method="dialog" class="dialog-content">
+      <header class="dialog-header"><h2 id="confirmation-title"></h2></header>
+      <p id="confirmation-text"></p>
+      <footer class="dialog-footer">
+        <button class="button button-secondary" value="cancel" autofocus>Отмена</button>
+        <button class="button button-danger" value="confirm">Удалить</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
