@@ -488,3 +488,7 @@ dialog::backdrop { background: #24183f63; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; scroll-behavior: auto !important; }
 }
+
+.transfer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#backup-status { font-size: 13px; }
+#backup-status:empty { display: none; }

@@ -95,7 +95,7 @@ async function updateTasks(change) {
     if (result.next) saveTasks(tasks);
     render();
     announce(storageFailed && result.next
-      ? 'Сохранение недоступно. Скачайте Excel перед закрытием приложения.'
+      ? 'Сохранение недоступно. Скачайте копию задач перед закрытием приложения.'
       : result.message);
     return Boolean(result.next);
   }
@@ -521,23 +521,124 @@ confirmation.addEventListener('close', () => {
 byId('new-task').addEventListener('click', () => showEditor());
 for (const id of ['edit-title', 'edit-note']) byId(id).maxLength = 32767;
 
-byId('export').addEventListener('click', () => {
-  const xlsx = createWorkbook(tasks);
+function downloadFile(content, type, filename) {
   const link = document.createElement('a');
-  const url = URL.createObjectURL(new Blob([xlsx], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  }));
-  const now = new Date();
-  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
-    .map(part => String(part).padStart(2, '0'))
-    .join('-');
+  const url = URL.createObjectURL(new Blob([content], { type }));
   link.href = url;
-  link.download = `Мои дела — ${date}.xlsx`;
+  link.download = filename;
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+const fileDate = () => {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map(part => String(part).padStart(2, '0'))
+    .join('-');
+};
+
+function readTaskBackup(source) {
+  const backup = JSON.parse(source);
+  if (backup?.format !== 'moi-dela-tasks' || backup.version !== 1 || !Array.isArray(backup.tasks)) {
+    throw new Error('Invalid task backup');
+  }
+
+  return backup.tasks.map(task => {
+    if (!task || typeof task.id !== 'string' || !task.id
+      || typeof task.title !== 'string' || !task.title.trim() || !states.includes(task.status)
+      || (task.note != null && typeof task.note !== 'string')) {
+      throw new Error('Invalid task record');
+    }
+
+    const dates = {};
+    for (const key of Object.keys(dateLabels)) {
+      const timestamp = task[key];
+      if (timestamp != null && timestamp !== ''
+        && (typeof timestamp !== 'string' || !Number.isFinite(Date.parse(timestamp)))) {
+        throw new Error('Invalid task date');
+      }
+      dates[key] = timestamp ?? '';
+    }
+    return { id: task.id, title: task.title, note: task.note ?? '', status: task.status, ...dates };
+  });
+}
+
+function addTaskBackup(current, backup) {
+  const ids = new Set(current.map(task => task.id));
+  const counts = { active: 0, waiting: 0 };
+  for (const task of current) {
+    if (limitedStates.includes(task.status)) counts[task.status] += 1;
+  }
+
+  const additions = [];
+  let overflow = 0;
+  for (const task of backup) {
+    if (ids.has(task.id)) continue;
+    ids.add(task.id);
+    if (limitedStates.includes(task.status)) {
+      if (counts[task.status] >= limit) {
+        additions.push({ ...task, status: 'open' });
+        overflow += 1;
+        continue;
+      }
+      counts[task.status] += 1;
+    }
+    additions.push(task);
+  }
+
+  if (!additions.length) {
+    return { message: backup.length ? 'Эти задачи уже есть в списках' : 'В копии нет задач' };
+  }
+
+  return {
+    next: [...current, ...additions],
+    message: overflow
+      ? `Задачи загружены. Из-за лимита в открытый список добавлено ${overflow} ${plural(overflow, ['дело', 'дела', 'дел'])}.`
+      : 'Задачи загружены',
+  };
+}
+
+byId('export').addEventListener('click', () => {
+  downloadFile(
+    createWorkbook(tasks),
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    `Мои дела — ${fileDate()}.xlsx`,
+  );
   announce('Файл Excel подготовлен');
+});
+
+const transfer = byId('transfer');
+const backupInput = byId('backup-file');
+const backupStatus = byId('backup-status');
+
+byId('open-transfer').addEventListener('click', () => {
+  backupStatus.textContent = '';
+  transfer.showModal();
+});
+byId('close-transfer').addEventListener('click', () => transfer.close());
+
+byId('download-backup').addEventListener('click', () => {
+  const backup = { format: 'moi-dela-tasks', version: 1, tasks: tasks.filter(task => !task.example) };
+  downloadFile(JSON.stringify(backup), 'application/json', `moi-dela-${fileDate()}.json`);
+  backupStatus.textContent = 'Копия подготовлена. Загрузите её в приложении на новом адресе.';
+});
+
+byId('select-backup').addEventListener('click', () => backupInput.click());
+backupInput.addEventListener('change', async () => {
+  const file = backupInput.files[0];
+  backupInput.value = '';
+  if (!file) return;
+
+  try {
+    const backup = readTaskBackup(await file.text());
+    const added = await updateTasks(current => addTaskBackup(current, backup));
+    if (added && !storageFailed) transfer.close();
+    else backupStatus.textContent = toast.textContent;
+  } catch {
+    backupStatus.textContent = 'Выберите JSON-файл, скачанный через «Скачать копию».';
+  }
 });
 
 render();

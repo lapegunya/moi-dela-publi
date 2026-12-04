@@ -124,6 +124,7 @@
 
       <footer class="page-footer">
         <span class="mobile-local"><span data-icon="device"></span> На этом устройстве</span>
+        <button class="text-button" id="open-transfer" type="button">Перенос задач</button>
         <label class="dates-option"><input id="show-task-dates" type="checkbox" checked> Даты в списке</label>
       </footer>
     </div>
@@ -148,6 +149,22 @@
         <button class="button button-primary" id="save-edit" type="submit">Сохранить</button>
       </footer>
     </form>
+  </dialog>
+
+  <dialog id="transfer" aria-labelledby="transfer-title" aria-describedby="transfer-description">
+    <div class="dialog-content">
+      <header class="dialog-header">
+        <h2 id="transfer-title">Перенос задач</h2>
+        <button class="icon-button" id="close-transfer" type="button" aria-label="Закрыть"><span data-icon="x"></span></button>
+      </header>
+      <p id="transfer-description">Скачайте копию на старом адресе и загрузите её на новом. Файл хранит задачи, заметки и даты.</p>
+      <div class="transfer-actions">
+        <button class="button button-secondary" id="download-backup" type="button"><span data-icon="download"></span>Скачать копию</button>
+        <button class="button button-primary" id="select-backup" type="button">Загрузить копию</button>
+        <input id="backup-file" type="file" accept=".json,application/json" hidden>
+      </div>
+      <p id="backup-status" role="status"></p>
+    </div>
   </dialog>
 
   <dialog id="confirmation" aria-labelledby="confirmation-title" aria-describedby="confirmation-text">
