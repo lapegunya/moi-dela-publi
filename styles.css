@@ -508,12 +508,7 @@ dialog::backdrop { background: #24183f63; }
   font: inherit;
   font-size: 16px;
 }
-.task-row[data-tagged] {
-  padding-inline: 7px;
-  border-radius: 8px;
-  background-color: hsl(var(--tag-hue) 70% 93%);
-  background-clip: padding-box;
-}
+.task-row[data-tagged] .task-title { color: hsl(var(--tag-hue) 67% 27%); }
 .editor-tags { min-width: 0; margin: 0; padding: 0; border: 0; }
 .editor-tags legend { padding: 0; margin-bottom: 7px; font-size: 14px; font-weight: 690; }
 .tag-editor-controls { display: flex; flex-wrap: wrap; gap: 7px; }

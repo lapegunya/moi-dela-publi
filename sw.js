@@ -1,4 +1,4 @@
-const cacheName = 'tochka-app-v10';
+const cacheName = 'tochka-app-v11';
 const shell = ['./', './index.html', './styles.css', './app.js', './tags.js', './workbook.js', './manifest.webmanifest',
   './icon-192.png', './app-icon-192.png', './app-icon-512.png', './apple-touch-icon.png'];
 
